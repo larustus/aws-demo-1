@@ -4,29 +4,33 @@ metadata:
   name: {{ .Values.app.name | quote }}
   namespace: {{ .Values.namespace | quote }}
   labels:
-    app: {{ .Values.app.name | quote }}
+    app: {{ .Values.comments.label | quote }}
 spec:
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      app: {{ .Values.app.name | quote }}
+      app: {{ .Values.comments.label | quote }}
   template:
     metadata:
       labels:
-        app: {{ .Values.app.name | quote }}
+        app: {{ .Values.comments.label | quote }}
     spec:
       containers:
         - name: {{ .Values.app.name | quote }}
-          image: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
-          imagePullPolicy: {{ .Values.image.pullPolicy | quote }}
+          image: {{ printf "%s:%s" .Values.comments.image.repository .Values.comments.image.tag | quote }}
+          imagePullPolicy: {{ .Values.comments.image.pullPolicy | quote }}
           ports:
-            - containerPort: {{ .Values.container.port }}
+            - containerPort: {{ .Values.comments.service.port }}
           env:
             - name: DB_PATH
               valueFrom:
                 configMapKeyRef:
                   name: {{ printf "%s-config" .Values.app.name | quote }}
                   key: DB_PATH
+            - name: MODERATION_API_URL
+              value: {{ printf "http://%s:%v/moderate" .Values.moderation.name .Values.moderation.service.port | quote }}
+            - name: STATS_API_URL
+              value: {{ printf "http://%s:%v/stats/analyze" .Values.stats.name .Values.stats.service.port | quote }}
 {{- if .Values.persistence.enabled }}
           volumeMounts:
             - name: sqlite-data

@@ -4,16 +4,16 @@ metadata:
   name: flask-comments-api
   namespace: flask-demo
   labels:
-    app: flask-comments-api
+    app: comments-api
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: flask-comments-api
+      app: comments-api
   template:
     metadata:
       labels:
-        app: flask-comments-api
+        app: comments-api
     spec:
       containers:
         - name: flask-comments-api
@@ -27,6 +27,10 @@ spec:
                 configMapKeyRef:
                   name: flask-comments-api-config
                   key: DB_PATH
+            - name: MODERATION_API_URL
+              value: http://moderation-api:5001/moderate
+            - name: STATS_API_URL
+              value: http://stats-api:5002/stats/analyze
           volumeMounts:
             - name: sqlite-data
               mountPath: /data

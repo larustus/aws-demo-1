@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.moderation.name | quote }}
+  namespace: {{ .Values.namespace | quote }}
+  labels:
+    app: {{ .Values.moderation.name | quote }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ .Values.moderation.name | quote }}
+  ports:
+    - port: {{ .Values.moderation.service.port }}
+      targetPort: {{ .Values.moderation.service.port }}

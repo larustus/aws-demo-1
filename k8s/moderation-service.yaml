@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: moderation-api
+  namespace: flask-demo
+  labels:
+    app: moderation-api
+spec:
+  type: ClusterIP
+  selector:
+    app: moderation-api
+  ports:
+    - port: 5001
+      targetPort: 5001

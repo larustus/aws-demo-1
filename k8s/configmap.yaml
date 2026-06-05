@@ -3,5 +3,7 @@ kind: ConfigMap
 metadata:
   name: flask-comments-api-config
   namespace: flask-demo
+  labels:
+    app: comments-api
 data:
   DB_PATH: /data/comments.db

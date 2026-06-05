@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.stats.name | quote }}
+  namespace: {{ .Values.namespace | quote }}
+  labels:
+    app: {{ .Values.stats.name | quote }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Values.stats.name | quote }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.stats.name | quote }}
+    spec:
+      containers:
+        - name: {{ .Values.stats.name | quote }}
+          image: {{ printf "%s:%s" .Values.stats.image.repository .Values.stats.image.tag | quote }}
+          imagePullPolicy: {{ .Values.stats.image.pullPolicy | quote }}
+          ports:
+            - containerPort: {{ .Values.stats.service.port }}

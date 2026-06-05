@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: moderation-api
+  namespace: flask-demo
+  labels:
+    app: moderation-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: moderation-api
+  template:
+    metadata:
+      labels:
+        app: moderation-api
+    spec:
+      containers:
+        - name: moderation-api
+          image: larustus/moderation-api:1.0
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 5001

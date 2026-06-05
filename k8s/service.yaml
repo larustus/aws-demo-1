@@ -4,11 +4,11 @@ metadata:
   name: flask-comments-api
   namespace: flask-demo
   labels:
-    app: flask-comments-api
+    app: comments-api
 spec:
   type: NodePort
   selector:
-    app: flask-comments-api
+    app: comments-api
   ports:
     - port: 5000
       targetPort: 5000

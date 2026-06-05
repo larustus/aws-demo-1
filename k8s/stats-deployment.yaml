@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stats-api
+  namespace: flask-demo
+  labels:
+    app: stats-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stats-api
+  template:
+    metadata:
+      labels:
+        app: stats-api
+    spec:
+      containers:
+        - name: stats-api
+          image: larustus/stats-api:1.0
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 5002

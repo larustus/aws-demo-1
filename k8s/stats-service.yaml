@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: stats-api
+  namespace: flask-demo
+  labels:
+    app: stats-api
+spec:
+  type: ClusterIP
+  selector:
+    app: stats-api
+  ports:
+    - port: 5002
+      targetPort: 5002

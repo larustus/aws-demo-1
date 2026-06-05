@@ -1,291 +1,165 @@
 # Flask Comments API
 
-A small Python 3.12 Flask REST API demo that stores comments in SQLite with SQLAlchemy.
+A Python 3.12 Flask demo with a SQLite-backed comments API and two internal
+microservices for moderation and comment statistics.
 
-## Project Structure
+## Multi-Service Architecture
 
-```text
-app/
-  __init__.py
-  database.py
-  models.py
-  routes.py
-run.py
-requirements.txt
-README.md
-Dockerfile
-.dockerignore
-docker-compose.yml
-k8s/
-  namespace.yaml
-  configmap.yaml
-  persistent-volume-claim.yaml
-  deployment.yaml
-  service.yaml
-helm/
-  flask-comments-api/
-    Chart.yaml
-    values.yaml
-    templates/
-      namespace.yaml
-      configmap.yaml
-      persistent-volume-claim.yaml
-      deployment.yaml
-      service.yaml
-```
+The project contains three Flask services:
+
+| Service | Port | Purpose |
+| --- | --- | --- |
+| `comments-api` | `5000` | Public API that stores comments in SQLite |
+| `moderation-api` | `5001` | Rejects comments containing blocked phrases |
+| `stats-api` | `5002` | Calculates comment length and word count |
+
+Before saving a comment, `comments-api` calls `moderation-api`. If moderation is
+unavailable, the request fails closed with HTTP `503`. After saving an allowed
+comment, `comments-api` calls `stats-api`. If stats is unavailable, the saved
+comment is still returned with a `warning` field.
+
+In Kubernetes, SQLite remains mounted from the existing PVC. The public
+`flask-comments-api` Service remains a NodePort Service. The `moderation-api`
+and `stats-api` Services are internal ClusterIP Services.
 
 ## Configuration
 
-The SQLite database path is read from the `DB_PATH` environment variable.
+`comments-api` reads these environment variables:
 
-If `DB_PATH` is not set, the app uses `comments.db` in the project root. Database tables are created automatically when the app starts.
+| Variable | Purpose |
+| --- | --- |
+| `DB_PATH` | SQLite database file path |
+| `MODERATION_API_URL` | Moderation endpoint URL |
+| `STATS_API_URL` | Stats endpoint URL |
 
-## Create a Virtual Environment on Windows
+If `DB_PATH` is not set, the app uses `comments.db` in the project root.
+Database tables are created automatically when the app starts.
 
-From the project root:
+## Run Locally
+
+Create and activate a Windows virtual environment, then install dependencies:
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-```
-
-If PowerShell blocks activation scripts, allow them for your current user:
-
-```powershell
-Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
-```
-
-Then activate the environment again:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-## Install Dependencies
-
-```powershell
-python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-## Run Locally
-
-Using the default database path:
+Run the three services in separate terminals:
 
 ```powershell
+python moderation_api.py
+python stats_api.py
+$env:MODERATION_API_URL = "http://127.0.0.1:5001/moderate"
+$env:STATS_API_URL = "http://127.0.0.1:5002/stats/analyze"
 python run.py
 ```
 
-Using a custom database path:
+## Docker
+
+Build all three images:
 
 ```powershell
-$env:DB_PATH = "C:\temp\comments.db"
-python run.py
+docker build -t flask-comments-api:1.0 .
+docker build -f Dockerfile.moderation -t moderation-api:1.0 .
+docker build -f Dockerfile.stats -t stats-api:1.0 .
 ```
 
-The API will be available at:
-
-```text
-http://127.0.0.1:5000
-```
-
-## Run with Docker
-
-Build the image:
-
-```powershell
-docker build -t flask-comments-api .
-```
-
-Run the container with the image default database path:
-
-```powershell
-docker run --rm -p 5000:5000 flask-comments-api
-```
-
-Run the container with an explicit SQLite database path:
-
-```powershell
-docker run --rm `
-  -p 5000:5000 `
-  -e DB_PATH=/data/comments.db `
-  flask-comments-api
-```
-
-To keep the SQLite database after the container stops, mount a local folder:
-
-```powershell
-mkdir data
-docker run --rm `
-  -p 5000:5000 `
-  -e DB_PATH=/data/comments.db `
-  -v ${PWD}\data:/data `
-  flask-comments-api
-```
-
-## Run with Docker Compose
-
-Start the API:
+Run the complete stack with Docker Compose:
 
 ```powershell
 docker compose up --build
 ```
 
-Run it in the background:
+Stop the stack with `docker compose down`. Add `-v` to remove the named SQLite
+data volume as well.
 
-```powershell
-docker compose up --build -d
-```
+## Kubernetes
 
-Stop and remove the container and network:
+The manifests reference `larustus/flask-comments-api:1.0`,
+`larustus/moderation-api:1.0`, and `larustus/stats-api:1.0`. Build, tag, and
+publish equivalent images for the cluster you use, then update the manifest
+image values if needed.
 
-```powershell
-docker compose down
-```
-
-Stop and also remove the named SQLite data volume:
-
-```powershell
-docker compose down -v
-```
-
-## Run with Kubernetes
-
-Build the image expected by the manifests:
-
-```powershell
-docker build -t flask-comments-api:1.0 .
-```
-
-Apply the manifests:
-
-```powershell
-kubectl apply -f k8s/namespace.yaml
-kubectl apply -f k8s/configmap.yaml
-kubectl apply -f k8s/persistent-volume-claim.yaml
-kubectl apply -f k8s/deployment.yaml
-kubectl apply -f k8s/service.yaml
-```
-
-Or apply the whole directory:
+Apply all resources:
 
 ```powershell
 kubectl apply -f k8s/
-```
-
-Check the resources:
-
-```powershell
 kubectl get all -n flask-demo
 kubectl get pvc -n flask-demo
 ```
 
-Test the NodePort service:
-
-```powershell
-curl.exe http://localhost:30080/health
-curl.exe http://localhost:30080/comments
-```
-
-Create a comment through Kubernetes:
-
-```powershell
-curl.exe -X POST http://localhost:30080/comments `
-  -H "Content-Type: application/json" `
-  -d "{\"author\":\"Ada\",\"content\":\"Hello from Kubernetes\"}"
-```
-
-Remove the Kubernetes resources:
+Remove them:
 
 ```powershell
 kubectl delete -f k8s/
 ```
 
-## Run with Helm
+## Helm
 
-Render the manifests locally:
+Render the chart locally:
 
 ```powershell
 helm template flask-comments-api .\helm\flask-comments-api
 ```
 
-Install the chart:
+Install or upgrade it:
 
 ```powershell
 helm install flask-comments-api .\helm\flask-comments-api
-```
-
-Upgrade the release after changing chart values or templates:
-
-```powershell
 helm upgrade flask-comments-api .\helm\flask-comments-api
 ```
 
-Test with port forwarding:
+Image repositories, tags, and service ports can be overridden in
+`helm/flask-comments-api/values.yaml`.
+
+## Test Commands
+
+The public comments API is available through its NodePort:
 
 ```powershell
-kubectl port-forward -n flask-demo service/flask-comments-api 5000:5000
+curl.exe http://localhost:30080/health
 ```
 
-In another terminal:
+Port-forward the internal services in separate terminals:
 
 ```powershell
-curl.exe http://127.0.0.1:5000/health
-curl.exe http://127.0.0.1:5000/comments
+kubectl port-forward -n flask-demo service/moderation-api 5001:5001
+kubectl port-forward -n flask-demo service/stats-api 5002:5002
 ```
 
-Uninstall the release:
+Check their health endpoints:
 
 ```powershell
-helm uninstall flask-comments-api
+curl.exe http://127.0.0.1:5001/health
+curl.exe http://127.0.0.1:5002/health
 ```
 
-## Endpoints
-
-### Health Check
-
-```powershell
-curl.exe http://127.0.0.1:5000/health
-```
-
-Response:
-
-```json
-{"status":"ok"}
-```
-
-### Get Comments
-
-PowerShell:
-
-```powershell
-Invoke-RestMethod -Method Get -Uri http://127.0.0.1:5000/comments
-```
-
-curl:
-
-```powershell
-curl.exe http://127.0.0.1:5000/comments
-```
-
-### Create a Comment
-
-PowerShell:
+Create an allowed comment:
 
 ```powershell
 Invoke-RestMethod `
   -Method Post `
-  -Uri http://127.0.0.1:5000/comments `
+  -Uri http://localhost:30080/comments `
   -ContentType "application/json" `
-  -Body '{"author":"Ada","content":"Hello from Flask"}'
+  -Body '{"author":"Aleks","content":"Hello Kubernetes"}'
 ```
 
-curl:
+Create a blocked comment:
 
 ```powershell
-curl.exe -X POST http://127.0.0.1:5000/comments `
-  -H "Content-Type: application/json" `
-  -d "{\"author\":\"Ada\",\"content\":\"Hello from Flask\"}"
+Invoke-RestMethod `
+  -Method Post `
+  -Uri http://localhost:30080/comments `
+  -ContentType "application/json" `
+  -Body '{"author":"Aleks","content":"This is spam"}'
 ```
 
-Invalid requests return `400 Bad Request` when `author` or `content` is missing or blank.
+List stored comments:
+
+```powershell
+curl.exe http://localhost:30080/comments
+```
+
+Invalid requests return HTTP `400` when `author` or `content` is missing or
+blank. Blocked comments also return HTTP `400` and are not saved.

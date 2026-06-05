@@ -3,6 +3,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: flask-comments-api-data
   namespace: flask-demo
+  labels:
+    app: comments-api
 spec:
   accessModes:
     - ReadWriteOnce

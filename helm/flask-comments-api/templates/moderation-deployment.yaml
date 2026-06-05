@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.moderation.name | quote }}
+  namespace: {{ .Values.namespace | quote }}
+  labels:
+    app: {{ .Values.moderation.name | quote }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Values.moderation.name | quote }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.moderation.name | quote }}
+    spec:
+      containers:
+        - name: {{ .Values.moderation.name | quote }}
+          image: {{ printf "%s:%s" .Values.moderation.image.repository .Values.moderation.image.tag | quote }}
+          imagePullPolicy: {{ .Values.moderation.image.pullPolicy | quote }}
+          ports:
+            - containerPort: {{ .Values.moderation.service.port }}

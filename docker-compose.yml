@@ -5,8 +5,27 @@ services:
       - "5000:5000"
     environment:
       DB_PATH: /data/comments.db
+      MODERATION_API_URL: http://moderation-api:5001/moderate
+      STATS_API_URL: http://stats-api:5002/stats/analyze
     volumes:
       - comments-data:/data
+    depends_on:
+      - moderation-api
+      - stats-api
+
+  moderation-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.moderation
+    ports:
+      - "5001:5001"
+
+  stats-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.stats
+    ports:
+      - "5002:5002"
 
 volumes:
   comments-data:
